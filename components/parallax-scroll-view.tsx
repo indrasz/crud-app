@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactElement } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, RefreshControl, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import Animated, {
   interpolate,
   useAnimatedRef,
@@ -16,17 +16,26 @@ const HEADER_HEIGHT = 250;
 type Props = PropsWithChildren<{
   headerImage: ReactElement;
   headerBackgroundColor: { dark: string; light: string };
+  onEndReached?: () => void;
+  onEndReachedThreshold?: number;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }>;
 
 export default function ParallaxScrollView({
   children,
   headerImage,
   headerBackgroundColor,
+  onEndReached,
+  onEndReachedThreshold = 0.8,
+  refreshing = false,
+  onRefresh,
 }: Props) {
   const backgroundColor = useThemeColor({}, 'background');
   const colorScheme = useColorScheme() ?? 'light';
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollOffset = useScrollOffset(scrollRef);
+  
   const headerAnimatedStyle = useAnimatedStyle(() => {
     return {
       transform: [
@@ -44,11 +53,32 @@ export default function ParallaxScrollView({
     };
   });
 
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (onEndReached) {
+      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+      const paddingToBottom = (contentSize.height - layoutMeasurement.height) * onEndReachedThreshold;
+      
+      if (contentOffset.y >= contentSize.height - layoutMeasurement.height - paddingToBottom) {
+        onEndReached();
+      }
+    }
+  };
+
   return (
     <Animated.ScrollView
       ref={scrollRef}
       style={{ backgroundColor, flex: 1 }}
-      scrollEventThrottle={16}>
+      scrollEventThrottle={16}
+      onScroll={onEndReached ? handleScroll : undefined}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+          />
+        ) : undefined
+      }
+    >
       <Animated.View
         style={[
           styles.header,
